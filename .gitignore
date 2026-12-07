@@ -1,0 +1,18 @@
+# 敏感信息：含 SSH 密码的临时脚本
+.wb_askpass.sh
+
+# 大体积部署包与二进制 deb（按需本地保留，不入库）
+amr-deploy/**/*.tar.gz
+amr-deploy/**/*.zip
+amr-deploy/**/*.deb
+amr-deploy/**/*.gz
+amr-deploy/*.tar.gz
+amr-deploy/*.zip
+amr-deploy/*.deb
+amr-deploy/*.gz
+
+# 系统/编辑器临时文件
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
