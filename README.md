@@ -91,7 +91,7 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 
 ---
 
-## 4. 当前状态（2026-12-07 11:14）
+## 4. 当前状态（2026-12-07 15:30）
 
 ### ✅ 已完成
 - 三份赛题 PDF 阅读与赛制梳理（详见 `docs/赛事梳理.md`）
@@ -99,26 +99,30 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 - F 盘完整培训资料重读，技术栈更正为 ROS2 + Nav2 + MNN
 - `WS49_MobileRobot` 上传、编译成功（application_layer + hg_robot）
 - 视觉路径从 `WS48` 修正为 `WS49`
-- 补齐 `libzbar.so.0`（10 个 deb）与 `libstudica_drivers.so`（Studica 驱动 v4 补丁）
-- 底层 `actuator.launch.py` 跑通：VMX HAL、pigpio、Aux SPI、navX、全部电机、双雷达、视觉 Detection_node 全部正常
-- 卡死的 `ros2 topic echo /odom --once` 残留进程已清除
+- 补齐 `libzbar.so.0` 与 `libstudica_drivers.so`（Studica 驱动 v4 float 重载补丁）
+- 底层 `actuator.launch.py` 跑通：VMX HAL、pigpio、Aux SPI、navX、全部电机、视觉 `Detection_node`（`best.mnn` / 18 类 / ArUco / Action Server）全部正常
 - 机器人系统时钟同步（原 2026-08-20 → 2026-12-07，与 PC 一致）
-- 确认 `/odom`、TF 链（`odom→base_footprint`、`base_link→rear_laser`）在 root 视角下正常发布
-- `navigation2.launch.py` 已备份并注释未编译的 `map_updater`（语法校验通过）
+- 确认 `/odom`、TF 链（`odom→base_footprint`、`base_link→rear_laser`）在 root 视角下正常发布（各 ~6.6Hz）
+- **Nav2 全栈启动成功**：`nav2_params.yaml` 注释掉遗留的错误 critic `GradientObstacle`、`navigation2.launch.py` 注释未编译的 `map_updater`；统一 root 启动后 DWB 标准 critics 全加载、所有节点 active
+- 定位跨用户 DDS 隔离根因：底层 root 发 odom/tf，pi 用户 Nav2 收不到 → 全部 `ros2` 启动统一用 `sudo -E` root
+- 启动脚本固化到 `/home/pi/start_actuator.sh`（重启不丢）
+- 提出上位机定点操控过渡方案（详见 `docs/上位机定点操控方案.md`）
 
 ### ❌ 当前阻塞
-- **Nav2 核心包未装全**：板上仅有 `nav2_amcl` / `nav2_common` / `nav2_msgs` / `nav2_util` 4 个基础包，缺 `nav2_bringup` 及规划/控制/代价地图等 20+ 包。
-- 机器人 DNS 不通无法在线 apt（网线直连无网关，wlan0 为 AP 模式）。
-- 方案：从电脑侧（可访问清华源）批量下载 deb → 传回机器人 `dpkg -i`（此前装 zbar 已验证此路径可行）。
-- 网线当前物理断开，待连接后继续。
+- **雷达硬件故障（唯一硬阻塞）**：电机转但通信无有效响应——裸串口 2s 无 `A5` 帧头、`health code -1`、`baseplate info` 失败、`start scan -1`。
+- 换线、重启、改波特率（230400↔115200）均无效；板上仅 1 个 CP2102（`/dev/ttyUSB0`），配置已改单雷达（禁用后雷达）。
+- 后果：AMCL 无 `/scan` → `frame "map" does not exist` → 地图定位导航不可用。
+- 需现场换一颗已知好雷达交叉验证。
 
 ### 📋 待办
-- [ ] 联网后批量下载并安装 Nav2 全套包
-- [ ] 启动 `navigation2.launch.py` + `d1_nav.launch.py`，验证 AMCL 定位与路径规划
-- [ ] 固化雷达 udev 规则（当前 `/dev/lidar_front/back` 是临时软链到 `/dev/ttyUSB0`）
-- [ ] 压制 `controller_node` 的 WARN 刷屏（5.2 万条 `encoder: lifting/rotary ReadWithFreshFlag() = false`，CPU 161%）
-- [ ] 按赛题扩展视觉类别（当前 18 类 = 3 色 × 3 形 × 2 尺寸；赛题要求 5 色 × 5 尺寸）
-- [ ] 向裁判确认 PDF 中若干表述不一致项
+- [ ] **P0**：现场换好雷达验证，确认雷达本体/固件故障
+- [ ] **P0**：用 odom 定点先跑通定点动作（过渡方案）
+- [ ] **P1**：确认上位机定点按钮接口（`d1_nav` Action / `/cmd_vel`），接入 odom 定点通道
+- [ ] **P1**：固化雷达 udev 规则（当前 `/dev/lidar_front/back` 是临时软链到 `/dev/ttyUSB0`）
+- [ ] **P2**：压制 `controller_node` WARN 刷屏（CPU 155%，确认不影响 odom）
+- [ ] **P2**：按赛题扩展视觉类别（当前 18 类；赛题要求 5 色 × 5 尺寸）
+- [ ] **P2**：向裁判确认 PDF 中若干表述不一致项
+- [ ] **P3**：补编译 `map_updater`（恢复地图动态更新功能）
 
 ---
 
@@ -130,7 +134,8 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 ├── docs/
 │   ├── 赛事梳理.md           # 赛制、评分、场地、流程
 │   ├── 技术路线与环境.md      # 技术栈更正、部署细节、关键坑
-│   └── 进度时间线.md          # 按日期汇总的工作记录
+│   ├── 进度时间线.md          # 按日期汇总的工作记录
+│   └── 上位机定点操控方案.md  # 绕过雷达/Nav2 的 odom 定点过渡方案
 ├── .workbuddy/memory/        # 原始工作日志（2026-12-06.md 等）
 └── amr-deploy/               # 部署补丁包（大文件未纳入 git）
 ```
