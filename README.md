@@ -1,7 +1,7 @@
 # 自主移动机器人竞赛备赛工作记录
 
 > 第四届全国技能大赛上海市选拔赛（世赛选拔项目）· 自主移动机器人
-> 记录周期：2026-12-06 ~ 2026-12-07
+> 记录周期：2026-12-06 ~ 2026-12-08
 > 目标机器人：慧谷 VMX-pi（Ubuntu 22.04 / arm64 / ROS2 Humble）
 
 本仓库用于同步备赛进度、部署经验与问题排查，方便队员快速接手。
@@ -93,6 +93,20 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 
 ## 4. 当前状态（2026-12-07 15:30）
 
+### 🆕 2026-12-08 当日进展（详见 `docs/2026-12-08工作总结报告.md`）
+
+- **找到"车不动"的第一层根因**：终端 `python3` 指向 miniconda Python 3.8，而 ROS rclpy 只装在系统 3.10 →
+  所有 `python3 /home/pi/xxx.py` 一执行就报 `ModuleNotFoundError: rclpy._rclpy_pybind11`，**指令根本没发出去**。
+  修复：新增 `step.sh` 包装器强制 `/usr/bin/python3` + 对齐 DDS，修复后车真的前进。
+- **定位第二层根因：驱动板通道串扰**。底盘板（CAN 42）通道 0~3 为四轮，机械臂板（CAN 52）通道 0/1 为转盘/升降；
+  底层按 6 连续通道下发，机械臂板把多出来的两路当成自己的通道 0/1 执行 →
+  于是"给轮子通电，升降器降到底""前进时转盘左转"。**建议断开机械臂板 CAN 线，四轮即可正常驱动。**
+- 实测数据：四轮占空比 50%、3 秒前进 **75 cm**（约 25 cm/s）；四轮直写转速通道完全无效，已弃用。
+- 新增运动工具链：`step.sh`/`step.py`（单步与连续动作）、`calib_wizard.py`（标定向导）、
+  `run_task.py`/`run_task.sh`（正式演示：按 Enter 开始、自动亮红灯）、`routes.json`（路线预设）、`wheel_map.py`（逐轮诊断）。
+- 新增文档：`docs/今日问题总结.md`、`docs/导航失败分析.md`、`docs/开环运动方案.md`、`docs/赛场步骤清单.md`。
+- 当前最大阻塞变为**电机驱动间歇性不执行 + 通道串扰**（硬件侧）。
+
 ### ✅ 已完成
 - 三份赛题 PDF 阅读与赛制梳理（详见 `docs/赛事梳理.md`）
 - 网线连接打通、SSH 登录、VNC 启动
@@ -109,14 +123,19 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 - 提出上位机定点操控过渡方案（详见 `docs/上位机定点操控方案.md`）
 
 ### ❌ 当前阻塞
-- **雷达硬件故障（唯一硬阻塞）**：电机转但通信无有效响应——裸串口 2s 无 `A5` 帧头、`health code -1`、`baseplate info` 失败、`start scan -1`。
+- **电机驱动间歇性执行 + 通道串扰（2026-12-08 新增，最高优先级）**：同一指令有时四轮动、有时完全不动、
+  有时升降器降到底。已排除软件（环境、配置、多实例、动作服务器均已验证），需断开机械臂板 CAN 或检查 CAN 线。
+- **雷达硬件故障**：电机转但通信无有效响应——裸串口 2s 无 `A5` 帧头、`health code -1`、`baseplate info` 失败、`start scan -1`。
 - 换线、重启、改波特率（230400↔115200）均无效；板上仅 1 个 CP2102（`/dev/ttyUSB0`），配置已改单雷达（禁用后雷达）。
 - 后果：AMCL 无 `/scan` → `frame "map" does not exist` → 地图定位导航不可用。
 - 需现场换一颗已知好雷达交叉验证。
 
 ### 📋 待办
-- [ ] **P0**：现场换好雷达验证，确认雷达本体/固件故障
-- [ ] **P0**：用 odom 定点先跑通定点动作（过渡方案）
+- [ ] **P0**：断开机械臂板（CAN 52）后重测四轮前进，确认轮子能走且升降/转盘不动
+- [ ] **P0**：重新标定前进速度与转向角度（`step.sh calib fwd` / `step.sh calib turn`）
+- [ ] **P0**：拼装完整路线并实跑（`run_task.sh` + `routes.json`）
+- [ ] **P1**：现场换好雷达验证，确认雷达本体/固件故障
+- [ ] **P1**：用 odom 定点先跑通定点动作（过渡方案）
 - [ ] **P1**：确认上位机定点按钮接口（`d1_nav` Action / `/cmd_vel`），接入 odom 定点通道
 - [ ] **P1**：固化雷达 udev 规则（当前 `/dev/lidar_front/back` 是临时软链到 `/dev/ttyUSB0`）
 - [ ] **P2**：压制 `controller_node` WARN 刷屏（CPU 155%，确认不影响 odom）
@@ -133,12 +152,33 @@ sudo -S bash -c '... source install/setup.bash; ros2 topic echo /odom --once'
 ├── README.md                 # 本文件，总览与速查
 ├── docs/
 │   ├── 赛事梳理.md           # 赛制、评分、场地、流程
+│   ├── 2026-12-08工作总结报告.md  # ★ 当日完整总结（问题、数据、产出、待办）
+│   ├── 今日问题总结.md        # 问题时间线 + 正确排查顺序 + 踩坑表
+│   ├── 导航失败分析.md        # 导航失效的分层原因与硬件清单
+│   ├── 开环运动方案.md        # 不用导航的开环运动方案
+│   ├── 底盘运动通道最终方案.md # /chassis_ctrl 通道定案
+│   ├── 赛场步骤清单.md        # 入场到评分演示的完整流程
 │   ├── 技术路线与环境.md      # 技术栈更正、部署细节、关键坑
 │   ├── 进度时间线.md          # 按日期汇总的工作记录
 │   └── 上位机定点操控方案.md  # 绕过雷达/Nav2 的 odom 定点过渡方案
+├── scripts/                  # 运动、标定、演示、诊断脚本（见下节）
 ├── .workbuddy/memory/        # 原始工作日志（2026-12-06.md 等）
 └── amr-deploy/               # 部署补丁包（大文件未纳入 git）
 ```
+
+### scripts/ 速查
+
+| 脚本 | 用途 |
+|---|---|
+| `step.sh` / `step.py` | 主要运动工具：`fwd 50` / `turn 90` / `time 2` / `seq "..."` / `stop` / `check` |
+| `calib_wizard.py` | 标定向导：`step.sh calib fwd` 走一段后输入实测值 |
+| `run_task.py` / `run_task.sh` | 正式演示：独立运行、按 Enter 开始、按 `routes.json` 走路、自动红灯 |
+| `routes.json` | 路线预设（支持场地坐标自动拆成转向+直行） |
+| `wheel_map.py` | 逐个轮子通电，诊断通道与电机对应 |
+| `drive.py` | `/chassis_ctrl` 通道运动脚本（备查） |
+| `kill_robot.sh` | 急停：杀掉控制进程 |
+
+> ⚠️ 板上必须用 `step.sh` 而不是 `python3 step.py`，否则会跑到 conda 3.8 上报 rclpy 缺失。
 
 ---
 
