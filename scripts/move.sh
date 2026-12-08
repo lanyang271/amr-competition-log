@@ -1,15 +1,35 @@
 #!/bin/bash
-# 小车运动便捷入口（自动带好所有环境变量）
+# ============================================================
+# 小车运动入口
 #
-# 用法：
-#   sudo /home/pi/move.sh forward 2
-#   sudo /home/pi/move.sh back 1.5
-#   sudo /home/pi/move.sh left 1
-#   sudo /home/pi/move.sh right 1
-#   sudo /home/pi/move.sh stop
-#   sudo /home/pi/move.sh                # 跑 motion.py 里编辑好的 MOVES 序列
+# 【用法一】不带参数，执行下面的 DEFAULT_ARGS（最省事）
+#     ./move.sh
 #
-# 想改动作：编辑 /home/pi/motion.py 顶部的 MOVES 列表（或用命令行单动作）
+# 【用法二】临时指定动作，覆盖 DEFAULT_ARGS
+#     ./move.sh forward 2
+#     ./move.sh back 1.5
+#     ./move.sh left 1
+#     ./move.sh right 1
+#     ./move.sh stop
+#     ./move.sh forward 2 --speed 0.1
+# ============================================================
+
+# ============ ↓↓↓ 改这里：默认动作 ↓↓↓ ============
+DEFAULT_ARGS="forward 2"
+# 常用写法：
+#   DEFAULT_ARGS="forward 2"               前进 2 秒
+#   DEFAULT_ARGS="back 1.5"                后退 1.5 秒
+#   DEFAULT_ARGS="left 1"                  左转 1 秒
+#   DEFAULT_ARGS="right 1"                 右转 1 秒
+#   DEFAULT_ARGS="forward 2 --speed 0.1"   前进 2 秒，速度 0.1 m/s
+#   DEFAULT_ARGS="seq"                     跑 motion.py 里的 MOVES 序列
+#   DEFAULT_ARGS="stop"                    停车
+# ============ ↑↑↑ 改这里 ↑↑↑ ====================
+
+if [ $# -eq 0 ]; then
+  set -- $DEFAULT_ARGS
+  echo "[move.sh] 未指定参数，执行默认动作: $DEFAULT_ARGS"
+fi
 
 cd /home/pi/WS49_MobileRobot || { echo "找不到工作空间 /home/pi/WS49_MobileRobot"; exit 1; }
 
