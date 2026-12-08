@@ -19,3 +19,8 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
+
+# 临时提取目录（PDF 文本、厂商源码副本、队友同步）
+.tmp_pdf/
+.tmp_src/
+.tmp_teammate/
