@@ -26,6 +26,25 @@ DEFAULT_ARGS="forward 2"
 #   DEFAULT_ARGS="stop"                    停车
 # ============ ↑↑↑ 改这里 ↑↑↑ ====================
 
+# ============ ↓↓↓ 改这里：连续动作（填了就以它为准）↓↓↓ ============
+# 留空 = 用上面的 DEFAULT_ARGS
+# 填了 = 一次跑完整个动作序列，段与段之间不停车，只在最后停一次
+#   格式：逗号分隔，每段是「动作名 秒数 [速度]」
+#   例：STEPS="forward 2, back 1.5, left 1, right 1"
+#       STEPS="forward 1.5 0.1, left 1 0.4, back 1.5"
+STEPS=""
+# ============ ↑↑↑ 改这里 ↑↑↑ ====================
+
+if [ $# -eq 0 ]; then
+  if [ -n "$STEPS" ]; then
+    set -- --steps "$STEPS"
+    echo "[move.sh] 未指定参数，执行连续动作: $STEPS"
+  else
+    set -- $DEFAULT_ARGS
+    echo "[move.sh] 未指定参数，执行默认动作: $DEFAULT_ARGS"
+  fi
+fi
+
 if [ $# -eq 0 ]; then
   set -- $DEFAULT_ARGS
   echo "[move.sh] 未指定参数，执行默认动作: $DEFAULT_ARGS"
