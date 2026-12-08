@@ -11,6 +11,9 @@ amr-deploy/*.zip
 amr-deploy/*.deb
 amr-deploy/*.gz
 
+# 视觉环境配置：仅本地记录，不入库
+docs/视觉环境配置.md
+
 # 系统/编辑器临时文件
 __pycache__/
 *.pyc
